@@ -13,48 +13,74 @@ permissions:
 
 jobs:
   export-windows:
-    name: Export Windows EXE
+    name: Validate and export Windows EXE
     runs-on: ubuntu-latest
     container:
       image: barichello/godot-ci:4.2
+    env:
+      # Godot resolves export templates under the current user's data directory.
+      HOME: /root
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install download tools and Godot 4.2 export templates
+      - name: Install required tools
         shell: bash
         run: |
           apt-get update
           apt-get install -y --no-install-recommends curl unzip ca-certificates
-          mkdir -p "$HOME/.local/share/godot/export_templates/4.2.stable"
-          curl -L --fail --retry 3 \
+          command -v curl
+          command -v unzip
+
+      - name: Install matching Godot 4.2 export templates
+        shell: bash
+        run: |
+          set -euxo pipefail
+          TEMPLATE_DIR="/root/.local/share/godot/export_templates/4.2.stable"
+          mkdir -p "$TEMPLATE_DIR"
+          curl -fL --retry 4 --retry-delay 2 \
             "https://github.com/godotengine/godot/releases/download/4.2-stable/Godot_v4.2-stable_export_templates.tpz" \
             -o /tmp/godot_export_templates.tpz
           mkdir -p /tmp/godot_export_templates
           unzip -q /tmp/godot_export_templates.tpz -d /tmp/godot_export_templates
-          cp -a /tmp/godot_export_templates/templates/. \
-            "$HOME/.local/share/godot/export_templates/4.2.stable/"
+          test -d /tmp/godot_export_templates/templates
+          cp -a /tmp/godot_export_templates/templates/. "$TEMPLATE_DIR/"
+          echo "Installed template files:"
+          find "$TEMPLATE_DIR" -maxdepth 1 -type f -printf '%f %s bytes\\n'
+          test -s "$TEMPLATE_DIR/windows_release_x86_64.exe"
+          test -s "$TEMPLATE_DIR/windows_debug_x86_64.exe"
 
-      - name: Verify project files
+      - name: Verify project structure
         shell: bash
         run: |
+          set -euxo pipefail
           test -f NIGHTFALL_Source/project.godot
           test -f NIGHTFALL_Source/Main.tscn
           test -f NIGHTFALL_Source/export_presets.cfg
+          test -f NIGHTFALL_Source/scripts/main.gd
+          test -f NIGHTFALL_Source/scripts/player.gd
+          test -f NIGHTFALL_Source/scripts/walker.gd
+          grep -q 'name="Windows Desktop"' NIGHTFALL_Source/export_presets.cfg
 
-      - name: Import project resources
-        shell: bash
-        run: godot --headless --editor --path NIGHTFALL_Source --quit
-
-      - name: Export Windows build
+      - name: Validate and import Godot project
         shell: bash
         run: |
+          set -euxo pipefail
+          godot --version
+          godot --headless --editor --path NIGHTFALL_Source --quit
+
+      - name: Export Windows executable
+        shell: bash
+        run: |
+          set -euxo pipefail
           mkdir -p build
           godot --headless --path NIGHTFALL_Source \
             --export-release "Windows Desktop" build/NIGHTFALL.exe
           test -s build/NIGHTFALL.exe
+          test -s build/NIGHTFALL.pck
+          file build/NIGHTFALL.exe
 
-      - name: Upload Windows EXE
+      - name: Upload Windows build
         uses: actions/upload-artifact@v4
         with:
           name: NIGHTFALL-Windows
