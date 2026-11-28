@@ -1,0 +1,51 @@
+name: Build NIGHTFALL for Windows
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "NIGHTFALL_Source/**"
+      - ".github/workflows/build-windows.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  export-windows:
+    name: Export Windows EXE
+    runs-on: ubuntu-latest
+    container:
+      image: barichello/godot-ci:4.2
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify project files
+        shell: bash
+        run: |
+          test -f NIGHTFALL_Source/project.godot
+          test -f NIGHTFALL_Source/Main.tscn
+          test -f NIGHTFALL_Source/export_presets.cfg
+
+      - name: Import project resources
+        shell: bash
+        run: godot --headless --editor --path NIGHTFALL_Source --quit
+
+      - name: Export Windows build
+        shell: bash
+        run: |
+          mkdir -p build
+          godot --headless --path NIGHTFALL_Source \
+            --export-release "Windows Desktop" build/NIGHTFALL.exe
+          test -s build/NIGHTFALL.exe
+
+      - name: Upload Windows EXE
+        uses: actions/upload-artifact@v4
+        with:
+          name: NIGHTFALL-Windows
+          path: |
+            build/NIGHTFALL.exe
+            build/NIGHTFALL.pck
+          if-no-files-found: error
+          retention-days: 30
