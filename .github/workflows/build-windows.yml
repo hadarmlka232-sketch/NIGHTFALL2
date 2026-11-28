@@ -78,8 +78,7 @@ jobs:
             --export-release "Windows Desktop" "$OUTPUT"
           test -s "$OUTPUT"
           test -s "$GITHUB_WORKSPACE/NIGHTFALL_Source/build/NIGHTFALL.pck"
-          file "$OUTPUT"
-
+          # The executable and PCK existence checks above validate the export.
       - name: Upload Windows build
         uses: actions/upload-artifact@v4
         with:
