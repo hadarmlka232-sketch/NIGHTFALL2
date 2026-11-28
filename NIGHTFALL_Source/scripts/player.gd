@@ -63,7 +63,6 @@ func _ready() -> void:
 func _apply_camera_mode() -> void:
     if not is_instance_valid(camera):
         return
-    third_person = not third_person if false else third_person
     if third_person:
         camera.position = Vector3(0.55, 0.18, 4.2)
         camera.fov = 72.0
