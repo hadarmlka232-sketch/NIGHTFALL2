@@ -18,7 +18,6 @@ jobs:
     container:
       image: barichello/godot-ci:4.2
     env:
-      # Godot resolves export templates under the current user's data directory.
       HOME: /root
     steps:
       - name: Checkout repository
@@ -45,8 +44,6 @@ jobs:
           unzip -q /tmp/godot_export_templates.tpz -d /tmp/godot_export_templates
           test -d /tmp/godot_export_templates/templates
           cp -a /tmp/godot_export_templates/templates/. "$TEMPLATE_DIR/"
-          echo "Installed template files:"
-          find "$TEMPLATE_DIR" -maxdepth 1 -type f -printf '%f %s bytes\\n'
           test -s "$TEMPLATE_DIR/windows_release_x86_64.exe"
           test -s "$TEMPLATE_DIR/windows_debug_x86_64.exe"
 
@@ -73,19 +70,21 @@ jobs:
         shell: bash
         run: |
           set -euxo pipefail
-          mkdir -p build
+          # Godot resolves the preset export path relative to the project.
+          mkdir -p NIGHTFALL_Source/build
+          OUTPUT="$GITHUB_WORKSPACE/NIGHTFALL_Source/build/NIGHTFALL.exe"
           godot --headless --path NIGHTFALL_Source \
-            --export-release "Windows Desktop" build/NIGHTFALL.exe
-          test -s build/NIGHTFALL.exe
-          test -s build/NIGHTFALL.pck
-          file build/NIGHTFALL.exe
+            --export-release "Windows Desktop" "$OUTPUT"
+          test -s "$OUTPUT"
+          test -s "$GITHUB_WORKSPACE/NIGHTFALL_Source/build/NIGHTFALL.pck"
+          file "$OUTPUT"
 
       - name: Upload Windows build
         uses: actions/upload-artifact@v4
         with:
           name: NIGHTFALL-Windows
           path: |
-            build/NIGHTFALL.exe
-            build/NIGHTFALL.pck
+            NIGHTFALL_Source/build/NIGHTFALL.exe
+            NIGHTFALL_Source/build/NIGHTFALL.pck
           if-no-files-found: error
           retention-days: 30
